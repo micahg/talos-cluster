@@ -1,6 +1,6 @@
 # Talos Migration Plan — Agent Handoff
 
-Last updated 2026-11-21. **Dev and prod both run on Talos.** Prod has served `tbltp.dev` and
+Last updated 2026-12-27. **Dev and prod both run on Talos.** Prod has served `tbltp.dev` and
 `api.tbltp.dev` since 2026-11-21. What remains is backups, a Sealed Secrets decision and cleanup
 (DOKS, microk8s). See "Remaining work".
 
@@ -51,7 +51,7 @@ Migrated the tbltp app's hosting to Talos Linux on KVM VMs, one cluster per envi
 
 ## Architecture (as built)
 
-1. **Talos v1.14.5, Kubernetes v1.37.1**, pinned in `cluster/talos-version.txt` and
+1. **Talos v1.14.9, Kubernetes v1.37.1**, pinned in `cluster/talos-version.txt` and
    `kubernetes-version.txt`. Image Factory schematic with the qemu-guest-agent extension.
    Machine config uses Talos 1.14 multi-document patches in `cluster/patches/`
    (`KubeFlannelCNIConfig` deleted, `KubeProxyConfig` disabled, `UnattendedInstallConfig` for
@@ -152,8 +152,11 @@ Gitignored, never committed: `secrets.yaml`, `_out/`, talosconfig, kubeconfig,
 
 ## Remaining work (rough order)
 
-1. **Backups.** No off-box etcd snapshots and no Mongo backups yet. Add a Talos etcd snapshot job
-   copying to `/srv`, and check what Atlas backs up on the free tier.
+1. **Backups.** etcd is snapshotted nightly on mastermold (dev 03:15, prod 03:30, cron runs
+   `~/.local/bin/talos-etcd-backup.sh <env>`, keeps 14 daily and 8 weekly, to `/srv/backup/etcd/<env>/`,
+   failures go to `journalctl -t talos-etcd-backup`). The script lives on mastermold only, not in
+   this repo, and no restore has been tested. Still missing: an off-host copy, Mongo (Atlas)
+   backups (check what the free tier keeps) and R2 backups.
 2. **Sealed Secrets key rotation.** Either disable it (`--key-renew-period=0`) on both clusters or
    re-export the key after each rotation. Rebuilding a cluster without the current key means
    resealing every secret.
